@@ -1,161 +1,651 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Product Search</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        body { background-color: #f8f9fa; }
-        .product-card { transition: transform 0.2s; height: 100%; }
-        .product-card:hover { transform: translateY(-5px); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
-        .product-img { height: 200px; object-fit: cover; }
-        .search-container { padding: 50px 0; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; margin-bottom: 30px; border-radius: 0 0 20px 20px; }
-        .badge-distance { font-size: 0.75rem; background-color: #e9ecef; color: #6c757d; }
-        .chat-widget { position: fixed; right: 20px; bottom: 20px; width: 360px; max-width: calc(100% - 40px); z-index: 1000; }
-        .chat-card { border-radius: 16px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,0.12); }
-        .chat-header { background: #0d6efd; color: white; padding: 12px 16px; font-weight: 600; }
-        .chat-body { background: white; height: 320px; overflow-y: auto; padding: 12px 16px; }
-        .chat-footer { background: #f8f9fa; padding: 10px 12px; }
-        .chat-msg { margin-bottom: 10px; }
-        .chat-msg.user { text-align: right; }
-        .chat-bubble { display: inline-block; padding: 8px 12px; border-radius: 12px; max-width: 85%; font-size: 0.92rem; }
-        .chat-msg.user .chat-bubble { background: #e7f1ff; color: #0d3b66; }
-        .chat-msg.bot .chat-bubble { background: #f1f3f5; color: #343a40; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NatureBites – Smart Product Search</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ── TOKENS ─────────────────────────────────── */
+    :root {
+      --bg:        #0f0e0e;
+      --surface:   #181616;
+      --card:      #1e1c1c;
+      --border:    rgba(255,255,255,0.07);
+      --border-h:  rgba(218,165,120,0.35);
+      --ink:       #f2ede8;
+      --ink-60:    rgba(242,237,232,0.55);
+      --ink-30:    rgba(242,237,232,0.25);
+      --rose:      #daa578;
+      --rose-dark: #b8845a;
+      --rose-glow: rgba(218,165,120,0.12);
+      --green:     #7db89a;
+      --r:         14px;
+    }
+
+    /* ── RESET ──────────────────────────────────── */
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Subtle grain */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      opacity: 0.5;
+    }
+
+    /* ── LAYOUT ─────────────────────────────────── */
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 28px; position: relative; z-index: 1; }
+
+    /* ── HEADER ─────────────────────────────────── */
+    .site-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 22px 28px;
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(15,14,14,0.85);
+      backdrop-filter: blur(16px);
+      max-width: 100%;
+    }
+
+    .logo {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 26px; font-weight: 600;
+      color: var(--ink); letter-spacing: 0.02em;
+    }
+    .logo span { color: var(--rose); font-style: italic; }
+
+    .header-badge {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 12px; color: var(--ink-60); font-weight: 500;
+    }
+    .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+    /* ── HERO / SEARCH ──────────────────────────── */
+    .hero {
+      padding: 72px 0 56px;
+      text-align: center;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 16px; border-radius: 999px;
+      border: 1px solid var(--border-h);
+      background: var(--rose-glow);
+      font-size: 11px; font-weight: 600; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--rose);
+      margin-bottom: 24px;
+    }
+
+    .hero h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(40px, 6vw, 72px);
+      font-weight: 400; line-height: 1.05;
+      letter-spacing: -0.5px;
+      margin-bottom: 18px;
+    }
+    .hero h1 em { font-style: italic; color: var(--rose); }
+
+    .hero-sub {
+      font-size: 16px; color: var(--ink-60);
+      max-width: 500px; margin: 0 auto 40px;
+      line-height: 1.65; font-weight: 300;
+    }
+
+    /* Search form */
+    .search-form {
+      display: flex; gap: 0;
+      max-width: 640px; margin: 0 auto;
+      border: 1px solid var(--border-h);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--surface);
+      box-shadow: 0 0 40px rgba(218,165,120,0.08);
+      transition: box-shadow 0.3s;
+    }
+    .search-form:focus-within {
+      box-shadow: 0 0 60px rgba(218,165,120,0.18);
+      border-color: rgba(218,165,120,0.55);
+    }
+
+    .search-input {
+      flex: 1; padding: 17px 22px;
+      background: transparent; border: none; outline: none;
+      font-family: 'Outfit', sans-serif;
+      font-size: 15px; color: var(--ink);
+    }
+    .search-input::placeholder { color: var(--ink-30); }
+
+    .search-btn {
+      padding: 14px 28px;
+      background: var(--rose); color: #0f0e0e;
+      border: none; cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+      font-size: 14px; font-weight: 600;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+    .search-btn:hover { background: #c49068; }
+
+    /* example queries */
+    .search-hints {
+      margin-top: 16px;
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    }
+    .hint-pill {
+      padding: 5px 13px; border-radius: 999px;
+      border: 1px solid var(--border);
+      font-size: 12px; color: var(--ink-60);
+      cursor: pointer; transition: all 0.2s;
+      background: none;
+    }
+    .hint-pill:hover { border-color: var(--rose); color: var(--rose); background: var(--rose-glow); }
+
+    /* ── RESULTS AREA ───────────────────────────── */
+    .results-area { padding: 8px 0 80px; }
+
+    .results-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 28px; padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .results-label {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 22px; font-weight: 400;
+    }
+    .results-label em { font-style: italic; color: var(--rose); }
+    .results-count {
+      font-size: 13px; color: var(--ink-60);
+      border: 1px solid var(--border);
+      padding: 4px 12px; border-radius: 999px;
+    }
+
+    /* ── PRODUCT GRID ───────────────────────────── */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .product-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex; flex-direction: column;
+      transition: all 0.28s ease;
+      cursor: default;
+    }
+    .product-card:hover {
+      transform: translateY(-5px);
+      border-color: var(--border-h);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4), 0 0 30px rgba(218,165,120,0.06);
+    }
+
+    .product-img-wrap {
+      position: relative;
+      height: 220px; overflow: hidden;
+      background: #161414;
+    }
+    .product-img-wrap img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      transition: transform 0.4s ease;
+    }
+    .product-card:hover .product-img-wrap img { transform: scale(1.04); }
+
+    .img-placeholder {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--ink-30); font-size: 13px;
+    }
+
+    .score-badge {
+      position: absolute; top: 12px; right: 12px;
+      background: rgba(15,14,14,0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-h);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px; font-weight: 600;
+      color: var(--rose); letter-spacing: 0.04em;
+    }
+
+    .card-body {
+      padding: 20px 22px 22px;
+      display: flex; flex-direction: column; flex: 1;
+    }
+
+    .card-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 19px; font-weight: 600;
+      line-height: 1.25; margin-bottom: 10px;
+      color: var(--ink);
+    }
+
+    .card-desc {
+      font-size: 13px; color: var(--ink-60);
+      line-height: 1.6; flex: 1;
+      margin-bottom: 18px;
+      font-weight: 300;
+    }
+
+    .card-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: auto;
+    }
+
+    .card-price {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 22px; font-weight: 600;
+      color: var(--rose);
+    }
+    .card-price.free { color: var(--green); font-size: 16px; font-style: italic; }
+
+    .card-link {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 8px;
+      border: 1px solid var(--border-h);
+      background: transparent; color: var(--rose);
+      font-size: 13px; font-weight: 500;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .card-link:hover { background: var(--rose); color: #0f0e0e; border-color: var(--rose); }
+    .card-link svg { transition: transform 0.2s; }
+    .card-link:hover svg { transform: translate(2px,-2px); }
+
+    /* ── EMPTY / INITIAL STATES ─────────────────── */
+    .state-empty {
+      text-align: center; padding: 80px 0;
+      color: var(--ink-60);
+    }
+    .state-empty .state-icon {
+      font-size: 48px; margin-bottom: 16px; display: block;
+      opacity: 0.4;
+    }
+    .state-empty h3 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 26px; margin-bottom: 8px;
+      color: var(--ink); font-weight: 400;
+    }
+    .state-empty p { font-size: 15px; font-weight: 300; }
+
+    /* ── CHATBOT ────────────────────────────────── */
+    .chat-toggle {
+      position: fixed; right: 24px; bottom: 24px; z-index: 200;
+      width: 52px; height: 52px; border-radius: 50%;
+      background: var(--rose);
+      border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 24px rgba(218,165,120,0.35);
+      transition: all 0.2s;
+      font-size: 22px;
+    }
+    .chat-toggle:hover { background: #c49068; transform: scale(1.08); }
+
+    .chat-widget {
+      position: fixed; right: 24px; bottom: 88px; z-index: 199;
+      width: 360px; max-width: calc(100vw - 48px);
+      border-radius: 20px; overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border-h);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 40px rgba(218,165,120,0.06);
+      display: flex; flex-direction: column;
+      transform: scale(0.92) translateY(12px);
+      opacity: 0; pointer-events: none;
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .chat-widget.open {
+      transform: scale(1) translateY(0);
+      opacity: 1; pointer-events: all;
+    }
+
+    .chat-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 12px;
+    }
+    .chat-avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: var(--rose-glow);
+      border: 1px solid var(--border-h);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .chat-header-info h4 {
+      font-size: 14px; font-weight: 600; color: var(--ink);
+      margin-bottom: 1px;
+    }
+    .chat-header-info p {
+      font-size: 11px; color: var(--green);
+      display: flex; align-items: center; gap: 5px;
+    }
+    .chat-header-info p::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+
+    .chat-body {
+      flex: 1; overflow-y: auto;
+      padding: 16px; max-height: 340px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .chat-body::-webkit-scrollbar { width: 4px; }
+    .chat-body::-webkit-scrollbar-track { background: transparent; }
+    .chat-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .chat-msg { display: flex; flex-direction: column; }
+    .chat-msg.user { align-items: flex-end; }
+    .chat-msg.bot  { align-items: flex-start; }
+
+    .chat-bubble {
+      padding: 10px 14px;
+      border-radius: 12px;
+      max-width: 85%;
+      font-size: 13.5px; line-height: 1.55;
+      font-weight: 300;
+    }
+    .chat-msg.user .chat-bubble {
+      background: var(--rose);
+      color: #0f0e0e;
+      border-bottom-right-radius: 3px;
+      font-weight: 500;
+    }
+    .chat-msg.bot .chat-bubble {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      border-bottom-left-radius: 3px;
+    }
+
+    .chat-typing {
+      display: none; align-items: flex-start;
+    }
+    .chat-typing.visible { display: flex; }
+    .typing-dots {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; border-bottom-left-radius: 3px;
+      padding: 12px 16px;
+      display: flex; gap: 5px; align-items: center;
+    }
+    .typing-dots span {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--ink-30);
+      animation: bounce 1.2s infinite;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce { 0%,60%,100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
+
+    .chat-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex; gap: 8px;
+    }
+    .chat-input {
+      flex: 1; padding: 10px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px; outline: none;
+      font-family: 'Outfit', sans-serif;
+      font-size: 13.5px; color: var(--ink);
+      transition: border-color 0.2s;
+    }
+    .chat-input:focus { border-color: var(--border-h); }
+    .chat-input::placeholder { color: var(--ink-30); }
+
+    .chat-send {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: var(--rose); border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s, transform 0.15s;
+      flex-shrink: 0;
+    }
+    .chat-send:hover { background: #c49068; }
+    .chat-send:active { transform: scale(0.93); }
+    .chat-send svg { fill: #0f0e0e; }
+
+    /* ── FOOTER ─────────────────────────────────── */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 0;
+      text-align: center;
+      font-size: 13px; color: var(--ink-30);
+    }
+    .site-footer a { color: var(--rose); text-decoration: none; }
+
+    /* ── RESPONSIVE ─────────────────────────────── */
+    @media (max-width: 860px) {
+      .product-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .product-grid { grid-template-columns: 1fr; }
+      .hero { padding: 48px 0 40px; }
+      .chat-widget { right: 12px; bottom: 80px; width: calc(100vw - 24px); }
+      .chat-toggle { right: 12px; bottom: 12px; }
+    }
+  </style>
 </head>
 <body>
 
-    <div class="search-container text-center">
-        <div class="container">
-            <h1 class="display-4 mb-4">AI Product Search</h1>
-            <p class="lead mb-4">Search our product collection using natural language. No keywords needed!</p>
-            <form action="/search" method="post" class="row justify-content-center">
-                <div class="col-md-8">
-                    <div class="input-group input-group-lg">
-                        <input type="text" name="query" class="form-control" placeholder="Try: 'something for my immune system' or 'restful sleep'..." value="{{ query if query else '' }}">
-                        <button class="btn btn-warning px-4" type="submit">Search</button>
-                    </div>
-                </div>
-            </form>
-        </div>
-    </div>
+<!-- ── HEADER ─────────────────────────────────── -->
+<header class="site-header">
+  <div class="logo">Nature<span>Bites</span></div>
+  <div class="header-badge">
+    <span class="badge-dot"></span>
+    AI-Powered Search
+  </div>
+</header>
 
-    <div class="container mb-5">
-        {% if query %}
-            <div class="row mb-4">
-                <div class="col">
-                    <h3>Showing results for: <span class="text-primary">"{{ query }}"</span></h3>
-                </div>
-            </div>
+<!-- ── HERO ──────────────────────────────────── -->
+<main>
+  <div class="wrap">
+    <section class="hero">
+      <div class="hero-eyebrow">✦ Natural Vitamin Gummies</div>
+      <h1>Find your perfect<br><em>wellness routine.</em></h1>
+      <p class="hero-sub">Describe what you're looking for in plain English — our AI matches you to the right product.</p>
+
+      <form class="search-form" action="/search" method="post">
+        <input
+          type="text"
+          name="query"
+          class="search-input"
+          placeholder="e.g. 'something for better sleep' or 'shiny hair and nails'..."
+          value="{{ query if query else '' }}"
+          autocomplete="off"
+        />
+        <button type="submit" class="search-btn">Search →</button>
+      </form>
+
+      <div class="search-hints">
+        <button type="button" class="hint-pill" onclick="setQuery('boost my immune system')">💪 Immune support</button>
+        <button type="button" class="hint-pill" onclick="setQuery('restful sleep at night')">😴 Better sleep</button>
+        <button type="button" class="hint-pill" onclick="setQuery('shiny hair and strong nails')">✨ Hair & nails</button>
+        <button type="button" class="hint-pill" onclick="setQuery('energy and focus during the day')">⚡ Energy boost</button>
+        <button type="button" class="hint-pill" onclick="setQuery('radiant glowing skin')">💖 Glowing skin</button>
+      </div>
+    </section>
+
+    <!-- ── RESULTS ─────────────────────────────── -->
+    <section class="results-area">
+
+      {% if query %}
+      <div class="results-header">
+        <div class="results-label">Results for <em>"{{ query }}"</em></div>
+        {% if results %}
+        <div class="results-count">{{ results|length }} found</div>
         {% endif %}
+      </div>
+      {% endif %}
 
-        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
-            {% if results %}
-                {% for item in results %}
-                <div class="col">
-                    <div class="card product-card">
-                        {% if item.metadata.image_url %}
-                            <img src="{{ item.metadata.image_url }}" class="card-img-top product-img" alt="{{ item.metadata.title }}">
-                        {% else %}
-                            <div class="bg-secondary text-white d-flex align-items-center justify-content-center product-img">
-                                <span>No Image Available</span>
-                            </div>
-                        {% endif %}
-                        <div class="card-body d-flex flex-column">
-                            <h5 class="card-title">{{ item.metadata.title }}</h5>
-                            <p class="card-text text-muted flex-grow-1" style="font-size: 0.9rem;">
-                                {{ item.document[:150] }}...
-                            </p>
-                            <div class="d-flex justify-content-between align-items-center mt-3">
-                                <span class="h5 mb-0">€{{ item.metadata.price if item.metadata.price else '0.00' }}</span>
-                                <span class="badge badge-distance">Match Score: {{ "%.2f"|format(1 - item.distance) }}</span>
-                            </div>
-                            {% if item.metadata.url %}
-                                <a href="{{ item.metadata.url }}" target="_blank" class="btn btn-outline-primary mt-3">View Product</a>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
-            {% elif query %}
-                <div class="col-12 text-center py-5">
-                    <h4>No products found. Try a different search!</h4>
-                </div>
-            {% else %}
-                <!-- Initial view if no query yet -->
-                <div class="col-12 text-center py-5 text-muted">
-                    <p>Enter a query above to find the perfect products for your needs.</p>
-                </div>
-            {% endif %}
-        </div>
-    </div>
-
-    <footer class="py-4 text-center text-muted">
-        <p>Powered by ChromaDB & Flask</p>
-    </footer>
-
-    <div class="chat-widget">
-        <div class="card chat-card">
-            <div class="chat-header">Product Assistant</div>
-            <div class="chat-body" id="chatBody">
-                <div class="chat-msg bot">
-                    <div class="chat-bubble">Ask me about products, categories, or use cases.</div>
-                </div>
+      <div class="product-grid">
+        {% if results %}
+          {% for item in results %}
+          <div class="product-card">
+            <div class="product-img-wrap">
+              {% if item.metadata.image_url %}
+                <img src="{{ item.metadata.image_url }}" alt="{{ item.metadata.title }}" loading="lazy" />
+              {% else %}
+                <div class="img-placeholder">No image</div>
+              {% endif %}
+              <div class="score-badge">{{ "%.0f"|format((1 - item.distance) * 100) }}% match</div>
             </div>
-            <div class="chat-footer">
-                <div class="input-group">
-                    <input type="text" id="chatInput" class="form-control" placeholder="Type your question...">
-                    <button class="btn btn-primary" id="chatSend">Send</button>
-                </div>
+            <div class="card-body">
+              <div class="card-title">{{ item.metadata.title }}</div>
+              <div class="card-desc">{{ item.document[:140] }}…</div>
+              <div class="card-footer">
+                {% if item.metadata.price and item.metadata.price != '0' and item.metadata.price != '0.0' %}
+                  <div class="card-price">€{{ item.metadata.price }}</div>
+                {% else %}
+                  <div class="card-price free">Free gift</div>
+                {% endif %}
+                {% if item.metadata.url %}
+                  <a href="{{ item.metadata.url }}" target="_blank" class="card-link">
+                    View
+                    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 11L11 1M11 1H4M11 1v7"/></svg>
+                  </a>
+                {% endif %}
+              </div>
             </div>
-        </div>
+          </div>
+          {% endfor %}
+
+        {% elif query %}
+          <div class="state-empty" style="grid-column:1/-1">
+            <span class="state-icon">🔍</span>
+            <h3>No matches found</h3>
+            <p>Try different words — describe a feeling or goal, not a product name.</p>
+          </div>
+
+        {% else %}
+          <div class="state-empty" style="grid-column:1/-1">
+            <span class="state-icon">🐻</span>
+            <h3>What are you looking for?</h3>
+            <p>Describe a health goal, a feeling, or a concern above and we'll find the right gummies for you.</p>
+          </div>
+        {% endif %}
+      </div>
+
+    </section>
+  </div>
+</main>
+
+<!-- ── FOOTER ────────────────────────────────── -->
+<footer class="site-footer">
+  <div class="wrap">
+    Powered by <a href="#">ChromaDB</a> × <a href="#">Flask</a> × AI · © 2025 IvyBears
+  </div>
+</footer>
+
+<!-- ── CHATBOT ────────────────────────────────── -->
+<button class="chat-toggle" id="chatToggle" aria-label="Open chat">🐻</button>
+
+<div class="chat-widget" id="chatWidget">
+  <div class="chat-header">
+    <div class="chat-avatar">🐻</div>
+    <div class="chat-header-info">
+      <h4>NatureBites Assistant</h4>
+      <p>Online · Ask me anything</p>
     </div>
+  </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        const chatBody = document.getElementById('chatBody');
-        const chatInput = document.getElementById('chatInput');
-        const chatSend = document.getElementById('chatSend');
+  <div class="chat-body" id="chatBody">
+    <div class="chat-msg bot">
+      <div class="chat-bubble">
+        Hi! 👋 I'm your NatureBites guide. Ask me about sleep, immunity, hair, energy, or anything wellness-related and I'll point you to the right products!
+      </div>
+    </div>
+  </div>
 
-        function appendMessage(text, role) {
-            const wrapper = document.createElement('div');
-            wrapper.className = `chat-msg ${role}`;
-            const bubble = document.createElement('div');
-            bubble.className = 'chat-bubble';
-            bubble.textContent = text;
-            wrapper.appendChild(bubble);
-            chatBody.appendChild(wrapper);
-            chatBody.scrollTop = chatBody.scrollHeight;
-        }
+  <div class="chat-typing" id="chatTyping">
+    <div class="typing-dots">
+      <span></span><span></span><span></span>
+    </div>
+  </div>
 
-        async function sendMessage() {
-            const text = chatInput.value.trim();
-            if (!text) return;
-            appendMessage(text, 'user');
-            chatInput.value = '';
+  <div class="chat-footer">
+    <input type="text" class="chat-input" id="chatInput" placeholder="Ask about products…" autocomplete="off" />
+    <button class="chat-send" id="chatSend">
+      <svg width="16" height="16" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z"/></svg>
+    </button>
+  </div>
+</div>
 
-            try {
-                const res = await fetch('/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: text })
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    appendMessage(data.reply || 'Chat error.', 'bot');
-                    return;
-                }
-                appendMessage(data.reply || 'Sorry, I could not respond.', 'bot');
-            } catch (err) {
-                appendMessage('Error contacting server.', 'bot');
-            }
-        }
+<script>
+  /* ── Hint pills ────────────────── */
+  function setQuery(text) {
+    document.querySelector('.search-input').value = text;
+    document.querySelector('.search-form').submit();
+  }
 
-        chatSend.addEventListener('click', sendMessage);
-        chatInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') sendMessage();
-        });
-    </script>
+  /* ── Chat toggle ───────────────── */
+  const chatToggle = document.getElementById('chatToggle');
+  const chatWidget = document.getElementById('chatWidget');
+  chatToggle.addEventListener('click', () => {
+    chatWidget.classList.toggle('open');
+    if (chatWidget.classList.contains('open')) {
+      document.getElementById('chatInput').focus();
+      chatToggle.textContent = '✕';
+    } else {
+      chatToggle.textContent = '🐻';
+    }
+  });
+
+  /* ── Chat logic ────────────────── */
+  const chatBody   = document.getElementById('chatBody');
+  const chatInput  = document.getElementById('chatInput');
+  const chatSend   = document.getElementById('chatSend');
+  const chatTyping = document.getElementById('chatTyping');
+
+  function appendMsg(text, role) {
+    const wrap   = document.createElement('div');
+    wrap.className = `chat-msg ${role}`;
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-bubble';
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+    chatBody.appendChild(wrap);
+    chatBody.scrollTop = chatBody.scrollHeight;
+  }
+
+  async function sendMessage() {
+    const text = chatInput.value.trim();
+    if (!text) return;
+    appendMsg(text, 'user');
+    chatInput.value = '';
+
+    // show typing
+    chatTyping.classList.add('visible');
+    chatBody.appendChild(chatTyping);
+    chatBody.scrollTop = chatBody.scrollHeight;
+
+    try {
+      const res  = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text })
+      });
+      const data = await res.json();
+      chatTyping.classList.remove('visible');
+      appendMsg(data.reply || 'Sorry, I couldn\'t respond right now.', 'bot');
+    } catch {
+      chatTyping.classList.remove('visible');
+      appendMsg('Connection error — please try again.', 'bot');
+    }
+  }
+
+  chatSend.addEventListener('click', sendMessage);
+  chatInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
+</script>
 </body>
 </html>
